@@ -61,7 +61,9 @@ for sid, b0, _ in parts:
 
 pg_html = "\n".join(f"<div class='page' id='pg_{x[0]}' data-sid='{x[0]}'>{(hd if x[0]=='verdict' else '') + (x[2] if x[2] else x[1])}</div>" for x in parts)
 
-topbar = ("<div class='pgtop' id='pgtop'><span id='pgtitle'>000586 汇源通信 · 单股量化</span>"
+tm = re.search(r'<title>(.*?)</title>', h, re.S)
+ptitle = (tm.group(1).strip() if tm else '单股量化')
+topbar = (f"<div class='pgtop' id='pgtop'><span id='pgtitle'>{ptitle}</span>"
           "<a class='pgidx' id='pgidx' href='#pg_sums'>目录</a></div>")
 nav = ("<div class='pgnav' id='pgnav'>"
        "<button type='button' id='pgprev'>‹ 上一页</button>"

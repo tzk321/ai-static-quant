@@ -59,6 +59,16 @@ cp /root/tmp/<dir>/<主题>-st.html /sdcard/Download/<名字>.html
 
 **完成判据**：staticify 打印 `got N imgs` 且 N = 图数；产物里 `s.count("<script")==0`、`s.count('class="chartimg"')==N`；文件大小 > 0。
 
+### 5.5 翻书页（2026-12-19 加，必做）
+
+staticify 出来的 st.html 是上下长滚。交付前再跑一步：`python3 tools/pagerify.py <st.html> <book.html>`（脚本在 github tzk321/ai-static-quant tools/pagerify.py，本 skill scripts/ 也放一份）。
+
+- 每块 section 变一屏（`.page`，只显示 `.on`），顶部 sticky 栏「标题 + 目录按钮」，底部固定「‹ 上一页 / 2 / 25 · 节名 / 下一页 ›」。
+- 索引卡（`.sums`）每行、TOC 的 `#sX` 锚全部拦截成翻页跳转；支持左右滑、键盘 ←→、URL hash `#pg_sX` 可回退（history.replaceState，手机返回键能退）。
+- header 挂在第 1 页（verdict），KPI 行（`.kpis`）挂第 1 个图表页 s1 顶部，footer 挂最后。
+- 验收：`.page` 数 = 节数、只 1 个 `.on`；点 next/prev 后 `#pginfo` 文字要对；点 `.srow` 跳到对应节；420 宽 `scrollWidth==innerWidth`。
+- **别把长观察跑死在 App 里**：pagerify 跳过 `</section>` 嵌套坑——`<section>` 必须扁平（section 里不能嵌 section）。
+
 ### 6. 验收（可用 `scripts/shot.py` 改路径跑）
 
 - 420 宽下 `scrollWidth == innerWidth`（无横溢）
@@ -197,6 +207,9 @@ pi 审 000586 时点出的三块，全落地了，参考实现 `/root/tmp/000586
 9. 首屏必须有 `.sums` 板块结论索引（每块一行 + 标签 + 一句判决 + 数字 + 跳转锚），结论写前面，别让人滚十几屏找。
 8. **每页必须有「拿了什么时候出」**：有买入信号没卖出规则等于没写完；出场表必须带 n/均值/中位/t/胜率，并给一条默认卖法（例：次日高开>5% 开盘卖，否则跌破 MA5 收盘卖）。
 
+
+10. 交付默认是**翻书页**（pagerify，一屏一块、上下页可退），不是上下长滚。
+
 ## 按需读
 
 - [REFERENCE.md](REFERENCE.md) — 数据源代码、字段含义、隐藏坑（东财限频、腾讯 .OQ、ETF 640 根、env_read_file 读图失败等）
@@ -204,3 +217,29 @@ pi 审 000586 时点出的三块，全落地了，参考实现 `/root/tmp/000586
 - [TEMPLATE.md](TEMPLATE.md) — mk_*.py 页面骨架与 CSS/JS 片段
 - `scripts/staticify.py` — echarts → base64 PNG + 删 script（标准交付环节）
 - `scripts/shot.py` — 420 宽 headless 截图 + scrollW/imgs/tables 检查
+
+### 15. 可追验证：算法卡 + 字段绑定 + verify.py（2026-12-19 加，必做）
+
+「算出来的数无法追」是这轮被点名的缺陷。三件事一起做（样板：/root/tmp/603288）：
+
+1. **算法卡 `.algo`**（每节 h2 之后，一条虚线小卡）：
+   - `源` 数据源 + 接口/文件（含路径）
+   - `算` 公式（一句话、带符号的算式，如 `ratio=ratioamount；intra=c/o−1；corr(ratio,intra)`）
+   - `样本` n/窗口 + `字段` data.json 路径（`<code>kpi.ret20</code>`）
+   - `重跑` 命令（`python3 analyze.py` / `exit.py` / `verify.py`）
+   - 实现：mk_*.py 里定义 `ALGOS = {sid: (名, 源, 算, 样本, 字段, 命令)}`，写 `inject_algo(body)` 在 `</h2>` 后插卡（无 h2 的挂在块尾）；`body = inject_algo(body)` 放在组装 doc 之前。
+2. **字段绑定**：正文每个关键数字必须在 SUMS/表格/文案里能对应到 data.json 字段（算法卡里写明路径）；verify.py 的 PAIRS 表把「页面标签 → data.json 路径 → 公式」一一列出。
+3. **verify.py（一步 + 二步）**：**独立读源文件重算**（不读 data.json）：
+   - 源：baostock gz（`/root/quant/data/all_daily_bs/<code>.{sh,sz}.csv.gz` 列序 date,code,open,high,low,close,preclose,volume,amount,turn,tradestatus,pctChg,isST → 只用 tradestatus=='1'）、新浪 MoneyFlow 原始 json（`mf.json` 去 trade>0 与 ratioamount 空值）、新浪 K（k.json 交叉源）。
+   - 20 条 PAIRS：close/pct/ret20/ret60/ret250/ma20/ma60/ma250/dd_hi/vol60/mdd60、fl_n、corr_ratio、sig_n、sig_oc_avg、sig_oc_t、sig_oc_win、sig_gap_avg、sig_intra_avg、sig_hold5_avg；每条算 diff=abs(重算−data) 容差 0.015、`ok` 还要求该数字在页面文本出现（允许绝对值形式）。
+   - 二步 oos：corr 前后半（0.602/0.656 稳）、≥7% 信号前后半（+1.32/+1.42 稳）、阈值 0.05/0.07/0.10 敏感性（当日 +1.22/+1.36/+1.63、次日缺口 0.06/0.11/0.04、持5日 0.24/0.24/0.42 均不显著）、次日缺口>0 占比 42%（抛硬币）。
+   - 输出 `verify.json`（rows/oos/n_pass/n_total/gen/sources）→ 页面 **§21「可追验证」** 卡：算法卡 + 通过表（指标/data字段/重算/data/diff/过/公式）+ take（`一步 20/20 通过`）+ §21.1 二步表。
+   - 坑：① HTML 里别写 ✅/❌（字体缺字形会显示成「缺」方块）→ 写「过 / 缺」；② pagerify.py 顶栏标题曾写死 000586 → 早改成了读 `<title>`（`ptitle`）；③ 同轮写文件后 shell 读不到（竞态），先写入下一轮再跑；④ verify.html 的默认 SRC 用 `-st.html`（未 pagerify）或传参。
+4. **TOC + sums**：加 `("s21","21 验证")`；sums 加一行 `("s21","验证","y","一步 20/20 · 二步稳", ...)`。
+5. **验收**：`grep -c "class='algo'"` ≈ 24（22 节 + s21 + verdict 可选）、`verify.py | tail -1` = `pass 20/20`、pagerify pages+1。
+
+**完成判据**：每节有算法卡（源/算/样本/字段/重跑），verify.py 输出 n_pass/n_total 并全过，页面有 §21 表与「一步/二步」结论。
+
+## 规则（补）
+
+11. **每个数必须可追**：页面上出现的统计数，要么在算法卡写清源+公式+字段，要么在 verify.py 的 PAIRS 里有对应行；verify 没跑或没过的页面不算交付。
