@@ -115,15 +115,6 @@ JS2 = """
   });
   var idx=document.getElementById('pgidx');
   if(idx) idx.onclick=function(e){ var k=bySid('sums'); if(k>=0){ e.preventDefault(); show(k,true);} };
-  var sx=0, sy=0, st=0;
-  document.addEventListener('touchstart', function(e){ if(e.touches.length!==1) return; sx=e.touches[0].clientX; sy=e.touches[0].clientY; st=Date.now(); }, {passive:true});
-  document.addEventListener('touchend', function(e){
-    if(!e.changedTouches.length) return;
-    var dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy;
-    if(Date.now()-st>600) return;
-    if(Math.abs(dx)<70 || Math.abs(dx)<Math.abs(dy)*1.6) return;
-    if(dx<0) show(cur+1,true); else show(cur-1,true);
-  }, {passive:true});
   document.addEventListener('keydown', function(e){
     if(e.key==='ArrowRight') show(cur+1,true);
     if(e.key==='ArrowLeft') show(cur-1,true);
