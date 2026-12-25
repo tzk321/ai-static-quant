@@ -209,6 +209,10 @@ pi 审 000586 时点出的三块，全落地了，参考实现 `/root/tmp/000586
 
 
 10. 交付默认是**翻书页**（pagerify，一屏一块、上下页可退），不是上下长滚。
+10.5 **默认交付物已改为 PDF（2026-12-25 定）**：`python3 tools/page2pdf.py [code...]` → `/sdcard/Download/ai-static-quant_<code>.pdf`。
+   - 白底 A4：量化 22 块（print CSS 展开全部 `.page`、图压 400px、深底图像素反转成白底）+ `gen_report_v2.py` 的 CN 全面研报 v2（35~40 页）`pdfunite` 合订。
+   - 单股页多一块 `22 · TradingAgents-CN 全面分析（AI 研报）`（`tools/cn_block.py`，数据 ta-cn Mongo `analysis_reports` 最新；注意 603288 的 §21 已是「可追验证」，所以统一排 22）。
+   - CN 研报 v2 留白坑：`chart_cashflow` 的 ratio 越界标注会撑出巨图（1499×4834）→ 已 clip + 不画越界文字。
 
 ## 按需读
 

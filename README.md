@@ -48,3 +48,33 @@ python3 tools/staticify.py <代码>-v1.html <代码>-st.html   # 需要 chromium
 - 隔夜（QQQ≥3% → A 股次日）只影响开盘那张脸：缺口胜率高、开→收不赚。
 - 连板越高次日越强也越容易直接跌停；烂板（炸板多次、封单占流通 0.1%）要打折看。
 - 数据源都是免费接口，随时可能限频 / 改字段；脚本里的 URL 按 2026-12 的可用性写。
+
+## CN 研报块 + PDF 交付（2026-12-25 定）
+
+单股页末尾多了一块「22 · TradingAgents-CN 全面分析（AI 研报）」：观点/信心/风险/门禁结果 + 一句话 + 多空依据 + 交易计划 + 主要风险点。
+- 生成：`python3 tools/cn_block.py`（全部页）或 `python3 tools/cn_block.py 000586`；可重复跑（`<!--CNBLOCK-->` 包住，旧块替换，IDS/LBL/toc 只加一次）。
+- 数据：ta-cn Mongo `tradingagents.analysis_reports` 最新一篇（`/root/amcp/sim/cn_gate.latest`）；没研报就显示「还没跑」+ 命令。
+- 新文章重的研报：`cn_sweep.py --pool /root/amcp/sim/cn_pool.txt`（39 只并集）或 `python3 /root/ta-cn/run_full.py 000586`。
+- 编号：统一排 22（603288 的 §21 是「可追验证」）。翻书页（pagerify）的两个页面（000586、603288）同步改 `IDS`/`LBL`/目录；其余 4 页是长页直接插。
+
+### 默认交付：PDF（白底 A4，合订 CN 研报）
+
+**单股默认交付物 = `/sdcard/Download/ai-static-quant_<code>.pdf`**（HTML 只是中间产物）。
+
+```sh
+python3 tools/page2pdf.py            # 全部 6 位代码页
+python3 tools/page2pdf.py 000586     # 指定
+```
+
+pipeline（`tools/page2pdf.py`）：
+1. 读 `pages/<code>-*.html`（含 22 块 + CN 块）
+2. 注入 print CSS：`@page A4 9mm/8mm`、所有 `.page` 展开成一长条（不再一屏一页）、隐藏 `.pgtop`/翻页条、表格允许换行、图 max-height 400px
+3. **图翻白**：原本深色底（角像素亮度 <80）的 base64 PNG → `invert + 色相 +180°` 像素级反转（红绿语义不变）
+4. WeasyPrint → `/tmp/quant_<code>.pdf`
+5. 调 `/root/ta-cn/venv/bin/python /root/ta-cn/gen_report_v2.py <code> --out /tmp/cnv2_<code>.pdf`（CN 全面研报 v2：结论/KPI/价格趋势/估值/基本面/六维打分/风险 + CN 原始章节附录）
+6. `pdfunite` 合订 → `/sdcard/Download/ai-static-quant_<code>.pdf`
+
+坑（12-25 修过）：
+- `gen_report_v2.py` 的 `chart_cashflow`：净利≈0 时 `现金流/净利` 会到 −18.4x，轴外注释被 `bbox_inches='tight'` 撑出 1499×4834 的巨图 → 后面几页各只剩一张图、大片留白。已修：ratio 先 `np.clip` 到 ylim，超界的文字不画，`ax2.set_ylim(lo, hi)` 覆盖负值。
+- 深色图直接塞白底 PDF 很丑，CSS `filter:invert()` WeasyPrint 不支持 → 只能在 Python 里做像素反转（`ImageOps.invert` → HSV H+128）。
+- `skills` 里这份页面的旧口径「交付默认翻书页 HTML」已被 PDF 取代（翻书页仍可手机点着看，但默认交付 PDF）。
