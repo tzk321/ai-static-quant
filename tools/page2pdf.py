@@ -34,6 +34,7 @@ PRINT_CSS = """
   .stag.d{color:#475569 !important;border-color:#94a3b8 !important;background:#fff !important}
   .dot.r{background:#dc2626 !important}.dot.y{background:#d97706 !important}.dot.g{background:#16a34a !important}
   #pgnav, .pgnav, #pginfo, #pgprev, #pgnext, #pgidx, .pgtop{display:none !important}
+  #pg_scn{display:none !important}  /* 合订版：CN 整份研报后面再出，这里不重复 */
   th,td{white-space:normal !important;word-break:break-word;font-size:11px !important}
   table{table-layout:auto !important;width:100% !important}
   .chartimg{max-height:400px;width:100%;object-fit:contain}
@@ -74,6 +75,7 @@ def render(fn, outdir):
     code = os.path.basename(fn)[:6]
     h = open(fn, encoding='utf-8').read()
     h = _whiten(h)
+    h = re.sub(r"<a href='#scn'>[^<]*</a>", '', h)  # TOC 里的 22 研报也去掉
     if '</style>' in h:
         h = h.replace('</style>', PRINT_CSS + '\n</style>', 1)
     else:
@@ -88,7 +90,7 @@ def render(fn, outdir):
         return None
     # 合订：CN 全面研报 v2（详细叙述+图）跟在量化部分后面
     cnp = '/tmp/cnv2_%s.pdf' % code
-    g = subprocess.run(['/root/ta-cn/venv/bin/python', '/root/ta-cn/gen_report_v2.py', code, '--out', cnp],
+    g = subprocess.run(['/root/ta-cn/venv/bin/python', '/root/ta-cn/gen_report_v2.py', code, '--out', cnp, '--skip-kline'],
                        cwd='/root/ta-cn', capture_output=True, text=True)
     if g.returncode == 0 and os.path.exists(cnp):
         subprocess.run(['pdfunite', qp, cnp, out], check=True)
